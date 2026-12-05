@@ -200,7 +200,16 @@ func (s *xplaneService) loadDatarefProfile(fieldName string, fieldValue *pkg.Dat
 	if fieldValue.Datarefs != nil {
 		for j := range fieldValue.Datarefs {
 			dataref := &fieldValue.Datarefs[j]
-			dataref.Dataref = s.getDataref(dataref.DatarefStr)
+			dataref.Dataref = nil
+			if dataref.DatarefStr == "" {
+				// e.g. an unused `ap_alt_step: datarefs: - {}` placeholder
+				continue
+			}
+			// Only store a found dataref: a nil DataRef stored in the interface
+			// would not compare equal to nil and break later nil checks.
+			if myDataref := s.getDataref(dataref.DatarefStr); myDataref != nil {
+				dataref.Dataref = myDataref
+			}
 		}
 	} else {
 		s.Logger.Infof("---- No datarefs specified for %s", fieldName)

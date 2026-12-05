@@ -22,34 +22,55 @@ const (
 	tolissTrimIdleTimeout  = 200 * time.Millisecond
 )
 
+// Knob acceleration tuning.
+// A click counts as "fast" when it follows the previous click in the same
+// direction within knobFastClickWindow. Acceleration only kicks in after a
+// sustained run of fast clicks, so a normal turn moves one unit per detent and
+// a single quick click (or a direction reversal) never causes a jump.
+const (
+	knobFastClickWindow = 150 * time.Millisecond
+	knobStreakForX2     = 4
+	knobStreakForX3     = 8
+)
+
+// nextKnobFastStreak returns the updated count of consecutive fast clicks in
+// the same direction. It resets on the first click, on a direction change, and
+// whenever the gap since the previous click exceeds knobFastClickWindow.
+func nextKnobFastStreak(streak int, lastTime, now time.Time, lastDirection, direction int) int {
+	if lastTime.IsZero() || direction != lastDirection || now.Sub(lastTime) >= knobFastClickWindow {
+		return 0
+	}
+	return streak + 1
+}
+
+// knobMultiplier maps a fast-click streak to how many units one detent moves.
+func knobMultiplier(streak int) float64 {
+	switch {
+	case streak >= knobStreakForX3:
+		return 3.0
+	case streak >= knobStreakForX2:
+		return 2.0
+	default:
+		return 1.0
+	}
+}
+
 func (s *xplaneService) changeApValue(command utilities.CommandRef, phase utilities.CommandPhase, ref interface{}) int {
 	// Handle only when command phase is CommandEnd
 	if phase == utilities.Phase_CommandEnd {
-		now := time.Now()
-		elapsed := now.Sub(s.lastKnobTime).Milliseconds()
-		// Determine speed multiplier based on time elapsed
-		var multiplier float64
-		if !s.lastKnobTime.IsZero() {
-
-			if elapsed < 100 {
-				multiplier = 5.0 // Fast turn
-			} else if elapsed < 200 {
-				multiplier = 3.0 // Medium turn
-			} else {
-				multiplier = 1.0 // Slow turn
-			}
-		} else {
-			multiplier = 1.0
+		direction := 1
+		if ref.(string) != "up" {
+			direction = -1
 		}
 
-		direction := 0
-		// Log the adjustment
-		if ref.(string) == "up" {
-			s.Logger.Debugf("Increase: %v, Phase: %v, AP Mode: %s, Multiplier: %.1f", command, phase, s.apSelector, multiplier)
-			direction = 1
+		now := time.Now()
+		s.knobFastStreak = nextKnobFastStreak(s.knobFastStreak, s.lastKnobTime, now, s.lastKnobDirection, direction)
+		multiplier := knobMultiplier(s.knobFastStreak)
+
+		if direction > 0 {
+			s.Logger.Debugf("Increase: %v, Phase: %v, AP Mode: %s, Streak: %d, Multiplier: %.1f", command, phase, s.apSelector, s.knobFastStreak, multiplier)
 		} else {
-			s.Logger.Debugf("Decrease: %v, Phase: %v, AP Mode: %s, Multiplier: %.1f", command, phase, s.apSelector, multiplier)
-			direction = -1
+			s.Logger.Debugf("Decrease: %v, Phase: %v, AP Mode: %s, Streak: %d, Multiplier: %.1f", command, phase, s.apSelector, s.knobFastStreak, multiplier)
 		}
 		var myProfile pkg.KnobProfile
 		var step float64
@@ -72,11 +93,6 @@ func (s *xplaneService) changeApValue(command utilities.CommandRef, phase utilit
 			} else {
 				step = 100
 			}
-			if elapsed < 100 {
-				multiplier *= 5
-			} else if elapsed < 200 {
-				multiplier *= 2
-			}
 		case "vs":
 			myProfile = s.profile.Knobs.AP_VS
 
@@ -95,8 +111,9 @@ func (s *xplaneService) changeApValue(command utilities.CommandRef, phase utilit
 		}
 		s.adjust(myProfile, direction, multiplier, step)
 		s.Logger.Debugf("Knob turn: %d, Mode: %s, Multiplier: %.1f, Step: %.1f", direction, s.apSelector, multiplier, step)
-		// Update the last interaction time
+		// Update the last interaction time and direction
 		s.lastKnobTime = now
+		s.lastKnobDirection = direction
 	}
 	return 0
 }

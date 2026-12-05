@@ -40,30 +40,32 @@ type XplaneService interface {
 }
 
 type xplaneService struct {
-	Plugin          *extra.XPlanePlugin
-	BravoService    honeycomb.BravoService
-	Logger          pkg.Logger
-	debug           bool
-	pluginPath      string
-	myMenuId        menus.MenuID
-	myMenuItemIndex int
-	profile         *pkg.Profile
-	apSelector      string
-	lastKnobTime    time.Time
-	lastCounter     int
-	lastClickTime   map[string]time.Time // Map to track the last click time for each button
-	mutex           sync.Mutex
-	clickTimers     map[string]*time.Timer
-	cmdEventQueue   []string
-	cmdEventQueueMu sync.Mutex
-	cancelFunc      context.CancelFunc
-	commandStates   map[string]*commandState
-	globalTime      float64
-	lastTrimTime    time.Time
-	tolissTrimMu    sync.Mutex
-	tolissTrimCmd   string
-	tolissTrimInput time.Time
-	configUI        *configUI
+	Plugin            *extra.XPlanePlugin
+	BravoService      honeycomb.BravoService
+	Logger            pkg.Logger
+	debug             bool
+	pluginPath        string
+	myMenuId          menus.MenuID
+	myMenuItemIndex   int
+	profile           *pkg.Profile
+	apSelector        string
+	lastKnobTime      time.Time
+	lastKnobDirection int
+	knobFastStreak    int
+	lastCounter       int
+	lastClickTime     map[string]time.Time // Map to track the last click time for each button
+	mutex             sync.Mutex
+	clickTimers       map[string]*time.Timer
+	cmdEventQueue     []string
+	cmdEventQueueMu   sync.Mutex
+	cancelFunc        context.CancelFunc
+	commandStates     map[string]*commandState
+	globalTime        float64
+	lastTrimTime      time.Time
+	tolissTrimMu      sync.Mutex
+	tolissTrimCmd     string
+	tolissTrimInput   time.Time
+	configUI          *configUI
 }
 
 var xplaneSvcLock = &sync.Mutex{}
