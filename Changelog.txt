@@ -28,6 +28,16 @@ Profile YAML files are unchanged: v1 profiles and "user profiles" keep
 working in v2.
 
 
+Next release
+------------
+
+* The knob speeds up as it did before v2.0.2 again. If your values jump when you
+  turn the knob gently, turn on Plugins > ZOAL Honeycomb > Smooth Knob
+  Acceleration to get the v2.0.2 behavior. The choice is remembered.
+* The plugin is now written in C++ instead of Go on macOS, Windows and Linux.
+* The "new version available" line in Log.txt is gone.
+
+
 v2.0.0-beta.1
 -------------
 

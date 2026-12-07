@@ -1,8 +1,8 @@
 // Calls into the zoal-honeycomb plugin through SkyScript.
 //
 // Each function sends skyscript.postMessage(<method>, [args...]); the plugin
-// answers it in pkg/xplane/configui.go under the same method name. Types come
-// from ./models, generated from the Go structs by cmd/gen-ts-models.
+// answers it under the same method name: src/config_api.cpp. Types come
+// from ./models, which mirrors the plugin's src/types.h.
 import type { pkg, profilestore } from "./models";
 
 interface SkyScriptBridge {

@@ -14,7 +14,7 @@ profile can cover multiple aircraft variants.
 | `A21N.yaml` | Toliss A321 | `ToLiss Airbus A321 Hi Def`<br>`ToLiss Airbus A321 Std Def` |
 | `A319.yaml` | Toliss A319 | `ToLiSs A319 Hi Def`<br>`ToLiSs A319 Std Def` |
 | `A320.yaml` | Toliss A320 | `Toliss Airbus A320 Neo`<br>`Toliss Airbus A320 Std` |
-| `A320_FF.yaml` | Airbus A320-214 XP12 | `Flight Factor Airbus A320-214 XP12` |
+| `A320_FF.yaml` | Airbus A320-214 XP12 | `Airbus A320-214 XP12` |
 | `A321.yaml` | Toliss A321 | `ToLiss Airbus A321 Hi Def`<br>`ToLiss Airbus A321 Std Def` |
 | `A333.yaml` | Airbus A330-300 | `Airbus A330-300` |
 | `A333_Aerogenesis.yaml` | Airbus A330 | `Airbus A330-300`<br>`AeroGenesis Airbus A330-300` |

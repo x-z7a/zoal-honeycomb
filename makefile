@@ -7,11 +7,9 @@
 #
 #   make dev        build mac + UI and install into $(XPLANE_PLUGIN_DIR)
 #   make release    build every platform into build/zoal-honeycomb
-#   make models     regenerate frontend/src/models.ts from the Go types
+#   make test       build and run the C++ unit tests for this machine
 
 VERSION ?= development
-PKG     := github.com/x-z7a/zoal-honeycomb
-LDFLAGS := -X $(PKG)/pkg/xplane.VERSION=$(VERSION)
 OUT     := build/zoal-honeycomb
 
 XPLANE_PLUGIN_DIR ?= $(HOME)/X-Plane 12/Resources/plugins/zoal-honeycomb
@@ -24,7 +22,7 @@ XPLANE_PLUGIN_DIR ?= $(HOME)/X-Plane 12/Resources/plugins/zoal-honeycomb
 # new name. Same scheme as SkyScript's scripts/unique-library-identity.sh.
 # https://github.com/x-z7a/skyscript/blob/main/docs/developer/multiple-plugins.md
 SKYSCRIPT_VERSION ?= 0.14.0
-SKYSCRIPT_DIR     := $(CURDIR)/Libraries/SkyScript/$(SKYSCRIPT_VERSION)
+SKYSCRIPT_DIR     := Libraries/SkyScript/$(SKYSCRIPT_VERSION)
 SKYSCRIPT_DIST    := $(SKYSCRIPT_DIR)/SkyScript-lib/lib
 SKYSCRIPT_STAMP   := $(SKYSCRIPT_DIR)/.downloaded
 
@@ -37,18 +35,14 @@ WIN_LIB_DIR    := $(SKYSCRIPT_DIR)/win
 WIN_DLL        := $(SKYSCRIPT_NAME).dll
 WIN_IMPLIB     := $(WIN_LIB_DIR)/lib$(SKYSCRIPT_NAME).dll.a
 
-MAC_CGO_CFLAGS  := -DAPL=1 -DIBM=0 -DLIN=0 -O2 -g
-MAC_CGO_LDFLAGS := -F/System/Library/Frameworks/ -F$(CURDIR)/Libraries/Mac -framework XPLM \
-	-L$(MAC_LIB_DIR) -l$(SKYSCRIPT_NAME) -Wl,-rpath,@loader_path
-
-.PHONY: all release dev ui models skyscript mac win lin package clean mac-test msys2 msys2-test
+.PHONY: all release dev ui skyscript mac win lin package clean test msys2 FORCE
 
 all: release
 
 release: mac win lin package
 
 clean:
-	rm -rf build/zoal-honeycomb frontend/dist
+	rm -rf build/zoal-honeycomb build/obj frontend/dist
 
 $(SKYSCRIPT_STAMP):
 	mkdir -p "$(SKYSCRIPT_DIR)"
@@ -74,62 +68,121 @@ $(LIN_LIB): $(SKYSCRIPT_STAMP)
 ui:
 	cd frontend && npm ci && npm run build
 
-models:
-	go run ./cmd/gen-ts-models
+# ---------------------------------------------------------------- C++
+# Object files go to build/obj/<mac|win|lin>/. Each platform sets its compilers
+# and flags below; everything else is shared.
+
+# X-Plane 12's own minimum macOS. Without it clang targets the build machine's
+# OS version, and the .xpl may not load on anything older.
+MACOSX_DEPLOYMENT_TARGET ?= 12.0
+export MACOSX_DEPLOYMENT_TARGET
+
+# Sources that need XPLM or SkyScript at link time. The test binaries link
+# neither, so the tests leave these out (but still compile them).
+SIM_SRCS  := src/main.cpp src/xplane_hooks.cpp src/configui.cpp
+TEST_SRCS := $(wildcard src/*_test.cpp)
+XPL_SRCS  := $(filter-out $(TEST_SRCS),$(wildcard src/*.cpp))
+
+# Vendored libraries, compiled without our warning flags.
+HIDAPI_DIR   := third_party/hidapi
+YAMLCPP_DIR  := third_party/yaml-cpp
+YAMLCPP_SRCS := $(wildcard $(YAMLCPP_DIR)/src/*.cpp)
+
+INCLUDES := -Isrc -I$(HIDAPI_DIR) -I$(YAMLCPP_DIR)/include -I$(SKYSCRIPT_DIR)/SkyScript-lib/include
+# Every plugin is loaded into X-Plane's one process. Symbols stay hidden except
+# the XPlugin* entry points, so ours are never merged with another plugin's.
+CFLAGS_ALL   := -O2 -g -fPIC -fvisibility=hidden -DYAML_CPP_STATIC_DEFINE -DHID_API_NO_EXPORT_DEFINE
+CXXFLAGS_SRC := -std=c++17 -Wall -Wextra -Werror
+
+mac_CC   := clang -arch arm64
+mac_CXX  := clang++ -arch arm64
+mac_HID  := hid_darwin.c
+mac_LIBS := -framework IOKit -framework CoreFoundation -framework AppKit
+
+WIN_CC   ?= x86_64-w64-mingw32-gcc
+WIN_CXX  ?= x86_64-w64-mingw32-g++
+win_CC   := $(WIN_CC)
+win_CXX  := $(WIN_CXX)
+win_HID  := hid_windows.c
+# No MinGW runtime DLLs: they are not on users' machines.
+win_LIBS := -static -static-libgcc -static-libstdc++
+
+LIN_CC   ?= gcc
+LIN_CXX  ?= g++
+lin_CC   := $(LIN_CC)
+lin_CXX  := $(LIN_CXX)
+lin_HID  := hid_linux.c
+lin_LIBS := -static-libgcc -static-libstdc++ -ludev -lpthread
+
+# $(call platform_rules,<platform>)
+define platform_rules
+$(1)_SRC_OBJS := $$(XPL_SRCS:src/%.cpp=build/obj/$(1)/%.o)
+$(1)_LIB_OBJS := $$($(1)_HID:%.c=build/obj/$(1)/hidapi/%.o) \
+	$$(YAMLCPP_SRCS:$$(YAMLCPP_DIR)/src/%.cpp=build/obj/$(1)/yaml-cpp/%.o)
+
+build/obj/$(1)/%.o: src/%.cpp $$(SKYSCRIPT_STAMP)
+	@mkdir -p $$(dir $$@)
+	$$($(1)_CXX) $$(CXXFLAGS_SRC) $$(CFLAGS_ALL) $$(INCLUDES) $$(DEFINES) -MMD -MP -c $$< -o $$@
+build/obj/$(1)/hidapi/%.o: $$(HIDAPI_DIR)/%.c
+	@mkdir -p $$(dir $$@)
+	$$($(1)_CC) $$(CFLAGS_ALL) -I$$(HIDAPI_DIR) -c $$< -o $$@
+build/obj/$(1)/yaml-cpp/%.o: $$(YAMLCPP_DIR)/src/%.cpp
+	@mkdir -p $$(dir $$@)
+	$$($(1)_CXX) -std=c++17 $$(CFLAGS_ALL) -I$$(YAMLCPP_DIR)/include -c $$< -o $$@
+
+# The version is compiled in here, so always rebuild it.
+build/obj/$(1)/main.o: DEFINES = -DZOAL_VERSION='"$$(VERSION)"'
+build/obj/$(1)/main.o: FORCE
+
+-include $$(wildcard build/obj/$(1)/*.d)
+endef
+$(foreach p,mac win lin,$(eval $(call platform_rules,$(p))))
+FORCE:
 
 # ---------------------------------------------------------------- platforms
 # Apple Silicon only (SkyScript ships an arm64 dylib; Intel Macs stay on v1).
-mac: $(MAC_LIB)
+# XPLM resolves through X-Plane's own executable path; the @loader_path rpath is
+# for the SkyScript dylib next to the .xpl.
+mac: $(MAC_LIB) $(mac_SRC_OBJS) $(mac_LIB_OBJS)
 	mkdir -p $(OUT)
 	rm -f $(OUT)/mac.xpl
-	GOOS=darwin GOARCH=arm64 CGO_ENABLED=1 \
-	CGO_CFLAGS="$(MAC_CGO_CFLAGS)" CGO_LDFLAGS="$(MAC_CGO_LDFLAGS)" \
-	go build -buildmode c-shared -o $(OUT)/mac.xpl -ldflags="$(LDFLAGS)" plugin/plugin.go
-	rm -f $(OUT)/mac.h
-	cp "$(MAC_LIB)" $(OUT)/
+	$(mac_CXX) -dynamiclib -o $(OUT)/mac.xpl $(mac_SRC_OBJS) $(mac_LIB_OBJS) \
+		-L$(MAC_LIB_DIR) -l$(SKYSCRIPT_NAME) -FLibraries/Mac -framework XPLM $(mac_LIBS) \
+		-Wl,-rpath,@loader_path -Wl,-exported_symbol,'_XPlugin*'
+	cp $(MAC_LIB) $(OUT)/
 
 # Windows has no install name or SONAME to rewrite: the DLL name comes from
 # the import library. So instead of linking SkyScript's SkyScriptLib.lib, build
 # an import library from its export list (SkyScriptLib.def) that names the
 # renamed DLL, and the .xpl links against that name directly.
-WIN_CC      ?= x86_64-w64-mingw32-gcc
 WIN_DLLTOOL ?= $(shell $(WIN_CC) -print-prog-name=dlltool)
 WIN_OBJDUMP ?= $(shell $(WIN_CC) -print-prog-name=objdump)
-# Under msys2, make sees POSIX paths (/d/a/...) but go and ld.exe are native
-# Windows programs, and MSYS only converts the first path in an environment
-# variable. Hand them native paths; elsewhere (cross-compiling) use as is.
-native_path = $(if $(shell command -v cygpath 2>/dev/null),$(shell cygpath -m '$(1)'),$(1))
-WIN_LIBS    = $(call native_path,$(CURDIR)/Libraries/Win/XPLM_64.lib) \
-	$(call native_path,$(WIN_IMPLIB))
 
 $(WIN_IMPLIB): $(SKYSCRIPT_STAMP)
 	mkdir -p "$(WIN_LIB_DIR)"
 	sed 's/^LIBRARY .*/LIBRARY "$(WIN_DLL)"/' "$(SKYSCRIPT_DIST)/win_x64/SkyScriptLib.def" > "$(WIN_LIB_DIR)/$(SKYSCRIPT_NAME).def"
 	"$(WIN_DLLTOOL)" -d "$(WIN_LIB_DIR)/$(SKYSCRIPT_NAME).def" -l "$@"
 
-win: $(WIN_IMPLIB)
+win: $(WIN_IMPLIB) $(win_SRC_OBJS) $(win_LIB_OBJS)
 	mkdir -p $(OUT)
 	rm -f $(OUT)/win.xpl
-	GOOS=windows GOARCH=amd64 CGO_ENABLED=1 CC=$(WIN_CC) \
-	CGO_CFLAGS="-DIBM=1 -static -O2 -g" \
-	CGO_LDFLAGS="$(WIN_LIBS) -static-libgcc -static-libstdc++ -Wl,--exclude-libs,ALL" \
-	go build -buildmode c-shared -o $(OUT)/win.xpl -ldflags="$(LDFLAGS)" plugin/plugin.go
-	rm -f $(OUT)/win.h
+	$(win_CXX) -shared -s -o $(OUT)/win.xpl $(win_SRC_OBJS) $(win_LIB_OBJS) \
+		Libraries/Win/XPLM_64.lib $(WIN_IMPLIB) $(win_LIBS)
 	cp "$(SKYSCRIPT_DIST)/win_x64/SkyScriptLib.dll" $(OUT)/$(WIN_DLL)
 	OBJDUMP="$(WIN_OBJDUMP)" scripts/check-win-dlls.sh $(OUT) $(WIN_DLL)
 
-# Built with the host's glibc toolchain (CI runs this on Ubuntu): the SkyScript
-# .so is linked against glibc.
-LIN_CC ?= gcc
-lin: $(LIN_LIB)
+# XPLM has no link library on Linux: its symbols come from the running X-Plane.
+# The .xpl needs the build machine's glibc or newer, so CI builds in Debian 12,
+# whose glibc (2.36) is what SkyScript's .so needs anyway.
+# The C++ runtime comes first on the link line: SkyScript's .so exports its own
+# copy, and listed earlier it would supply ours.
+lin: $(LIN_LIB) $(lin_SRC_OBJS) $(lin_LIB_OBJS)
 	mkdir -p $(OUT)
 	rm -f $(OUT)/lin.xpl
-	GOOS=linux GOARCH=amd64 CGO_ENABLED=1 CC=$(LIN_CC) \
-	CGO_CFLAGS="-DLIN=1 -DAPL=0 -DIBM=0 -O2 -g" \
-	CGO_LDFLAGS="-shared -rdynamic -nodefaultlibs -L$(LIN_LIB_DIR) -l$(SKYSCRIPT_NAME) -Wl,-rpath,\$$ORIGIN" \
-	go build -buildmode c-shared -o $(OUT)/lin.xpl -ldflags="$(LDFLAGS)" plugin/plugin.go
-	rm -f $(OUT)/lin.h
-	cp "$(LIN_LIB)" $(OUT)/
+	$(lin_CXX) -shared -s -o $(OUT)/lin.xpl $(lin_SRC_OBJS) $(lin_LIB_OBJS) \
+		-l:libstdc++.a -l:libgcc_eh.a -L$(LIN_LIB_DIR) -l$(SKYSCRIPT_NAME) $(lin_LIBS) \
+		-Wl,-rpath,'$$ORIGIN' -Wl,--version-script=scripts/lin-exports.map
+	cp $(LIN_LIB) $(OUT)/
 
 # UI bundle and shipped profiles. Never touches "user profiles".
 package: ui
@@ -139,29 +192,41 @@ package: ui
 	cp -R profiles $(OUT)/profiles
 	cp Changelog.txt $(OUT)/
 
+# Remove the old binaries before copying. macOS caches a file's code signature
+# per inode, so `cp` over a binary that was loaded before leaves the old
+# signature attached to the new bytes, and X-Plane is killed
+# (KERN_CODESIGN_ERROR) as soon as it reads the plugin.
 dev: VERSION = development
 dev: mac package
 	mkdir -p "$(XPLANE_PLUGIN_DIR)"
+	rm -f "$(XPLANE_PLUGIN_DIR)/mac.xpl" "$(XPLANE_PLUGIN_DIR)/lib$(SKYSCRIPT_NAME).dylib"
 	cp $(OUT)/mac.xpl $(OUT)/lib$(SKYSCRIPT_NAME).dylib "$(XPLANE_PLUGIN_DIR)/"
 	rm -rf "$(XPLANE_PLUGIN_DIR)/ui"
 	cp -R $(OUT)/ui "$(XPLANE_PLUGIN_DIR)/ui"
 	cp -R $(OUT)/profiles/ "$(XPLANE_PLUGIN_DIR)/profiles/"
 
 # ---------------------------------------------------------------- tests
-mac-test: $(MAC_LIB)
-	GOOS=darwin GOARCH=arm64 CGO_ENABLED=1 \
-	CGO_CFLAGS="-DAPL=1 -DIBM=0 -DLIN=0" CGO_LDFLAGS="$(MAC_CGO_LDFLAGS)" \
-	DYLD_FRAMEWORK_PATH="$(CURDIR)/Libraries/Mac" DYLD_LIBRARY_PATH="$(MAC_LIB_DIR)" \
-	go test -race -coverprofile=coverage.txt -covermode=atomic ./... -v
+# Every src/*_test.cpp is a plain-assert program, linked with the sources that
+# do not need X-Plane. To cross-test, name the platform and a way to run it:
+#   make test PLATFORM=win RUN=wine
+UNAME_S  := $(shell uname -s)
+PLATFORM ?= $(if $(filter Darwin,$(UNAME_S)),mac,$(if $(filter Linux,$(UNAME_S)),lin,win))
+RUN      ?=
+TEST_BINS := $(TEST_SRCS:src/%.cpp=build/obj/$(PLATFORM)/%.exe)
+TEST_OBJS := $(filter-out $(SIM_SRCS:src/%.cpp=build/obj/$(PLATFORM)/%.o),$($(PLATFORM)_SRC_OBJS)) \
+	$($(PLATFORM)_LIB_OBJS)
 
-# Windows msys2/mingw64 shell.
+build/obj/$(PLATFORM)/%_test.exe: build/obj/$(PLATFORM)/%_test.o $(TEST_OBJS)
+	$($(PLATFORM)_CXX) -o $@ $^ $($(PLATFORM)_LIBS)
+
+.SECONDARY:
+test: $(TEST_BINS) $($(PLATFORM)_SRC_OBJS)
+	@set -e; for t in $(TEST_BINS); do $(RUN) ./$$t; done
+
+# Windows msys2/mingw64 shell: build and install into $(XPL_ROOT).
 PLUG_DIR = $(XPL_ROOT)/Resources/plugins/zoal-honeycomb
 
 msys2:
 	@if [ -z "$(XPL_ROOT)" ]; then echo "Environment is not setup"; exit 1; fi
-	$(MAKE) win package WIN_CC=gcc
+	$(MAKE) win package
 	[ -d "$(PLUG_DIR)" ] && cp -p $(OUT)/win.xpl $(OUT)/$(WIN_DLL) "$(PLUG_DIR)/." && cp -R $(OUT)/ui "$(PLUG_DIR)/."
-
-msys2-test:
-	@if [ -z "$(XPL_ROOT)" ]; then echo "Environment is not setup"; exit 1; fi
-	go test -race -coverprofile=coverage.txt -covermode=atomic ./... -v

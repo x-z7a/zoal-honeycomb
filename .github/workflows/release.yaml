@@ -4,8 +4,8 @@ on:
   push:
     tags:
       - "v*"
-  # Pull requests run the platform builds only (make win also checks the
-  # Windows DLLs); nothing is released or pushed.
+  # Pull requests run the unit tests and platform builds only (make win also
+  # checks the Windows DLLs); nothing is released or pushed.
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -18,10 +18,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-
       - name: Import Apple code signing cert
         uses: apple-actions/import-codesign-certs@v3
         with:
@@ -30,7 +26,8 @@ jobs:
 
       - name: Build mac XPL plugin
         run: |
-          make mac VERSION=${GITHUB_REF##*/}
+          make -j4 test
+          make -j4 mac VERSION=${GITHUB_REF##*/}
 
       - name: Sign mac XPL plugin and SkyScript library
         run: |
@@ -51,7 +48,6 @@ jobs:
       - uses: msys2/setup-msys2@v2
         with:
           msystem: MINGW64
-          path-type: inherit
           update: true
           install: >-
             make
@@ -62,14 +58,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-
       - name: Build Windows XPL plugin
         shell: msys2 {0}
         run: |
-          make win VERSION=${GITHUB_REF##*/}
+          make -j4 test
+          make -j4 win VERSION=${GITHUB_REF##*/}
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
@@ -79,21 +72,20 @@ jobs:
 
   build-linux:
     runs-on: ubuntu-latest
+    # Sets the oldest glibc the plugin runs on; see the lin target in the makefile.
+    container: debian:12
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-
       - name: Install build dependencies
-        run: sudo apt-get update && sudo apt-get install -y gcc libudev-dev patchelf
+        run: apt-get update && apt-get install -y ca-certificates curl g++ libudev-dev make patchelf unzip
 
       - name: Build Linux XPL plugin
         run: |
-          make lin VERSION=${GITHUB_REF##*/}
+          make -j4 test
+          make -j4 lin VERSION=${GITHUB_REF##*/}
           readelf -d build/zoal-honeycomb/lin.xpl | grep -E "NEEDED|RUNPATH|RPATH"
 
       - name: Upload Linux artifacts
@@ -111,16 +103,9 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-
-      - name: Check generated frontend models
-        run: go test ./cmd/gen-ts-models
 
       - name: Download platform builds
         uses: actions/download-artifact@v4

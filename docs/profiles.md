@@ -93,6 +93,19 @@ Each step can use:
 - Fixed value (`value`)
 - Dataref source (`datarefs[0]`)
 
+### Knob Acceleration
+
+How much faster the AP knob changes a value when you turn it quickly. This is
+one setting for all aircraft: **Plugins → ZOAL Honeycomb → Smooth Knob
+Acceleration**.
+
+- **Off (default):** a click within 0.2 s of the last one moves 3x, within 0.1 s
+  5x (altitude: 6x and 25x).
+- **On:** one step per click; a sustained fast turn speeds up to 2x, then 3x.
+  Turn it on if your values jump when you turn the knob gently.
+
+The choice is kept in `Output/preferences/zoal_honeycomb.cfg`.
+
 ### Bus Voltage
 
 Controls whether the aircraft is considered powered on (`conditions.bus_voltage`).
