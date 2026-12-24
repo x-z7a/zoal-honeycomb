@@ -10,7 +10,7 @@ namespace {
 
 // The cmd.go constants. Go's `200 * time.Millisecond` etc. are Durations; here
 // they are the integer-ms values the injectable clock compares against.
-constexpr int64_t k_double_click_threshold_ms = 500;
+constexpr int64_t k_double_click_threshold_ms = 200;
 constexpr const char* k_default_trim_up_command = "sim/flight_controls/pitch_trim_up_mech";
 constexpr const char* k_default_trim_down_command = "sim/flight_controls/pitch_trim_down_mech";
 constexpr double k_default_trim_sensitivity = 23.0;

@@ -4,7 +4,7 @@ This page is generated from the YAML profiles in `profiles/` and excludes `defau
 Do not edit the generated section by hand. Run `npm --prefix docs run docs:generate:supported-planes` instead.
 
 <!-- BEGIN GENERATED SUPPORTED PLANES -->
-There are currently `66` profile files. The `Matches` column shows the exact
+There are currently `67` profile files. The `Matches` column shows the exact
 `metadata.selectors` values used by runtime profile selection, so a single
 profile can cover multiple aircraft variants.
 
@@ -31,6 +31,7 @@ profile can cover multiple aircraft variants.
 | `B738_level_up.yaml` | Level Up 737-800 NG | `Boeing 737-800NG` |
 | `B738_zibo.yaml` | Zibo 738 | `Boeing 737-800X`<br>`Boeing 737-800X (4k)` |
 | `B739_level_up.yaml` | Level Up 737-900 NG | `Boeing 737-900NG`<br>`Boeing 737-900ER` |
+| `B744F.yaml` | B747-400 | `B744`<br>`B744F` |
 | `B752.yaml` | Flight Factor 757/767 | `Boeing 757-200 XP12` |
 | `B753.yaml` | Flight Factor 757/767 | `Boeing 757-300 XP12` |
 | `B763.yaml` | Flight Factor 757/767 | `Boeing 767-300 XP12` |
