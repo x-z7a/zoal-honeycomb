@@ -572,6 +572,7 @@ void emit_data(YAML::Emitter& out, const Data& data) {
     emit_data_member(out, "ap_alt_step", data.ap_alt_step);
     emit_data_member(out, "ap_vs_step", data.ap_vs_step);
     emit_data_member(out, "ap_ias_step", data.ap_ias_step);
+    emit_data_member(out, "double_click_threshold_ms", data.double_click_threshold_ms);
     out << YAML::EndMap;
 }
 

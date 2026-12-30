@@ -594,9 +594,11 @@ bool same_profile(const Profile& a, const Profile& b) {
     }
     if (a.data.has_value() != b.data.has_value()) return false;
     if (a.data && b.data) {
-        const zoal::DataProfile* xa[] = {&a.data->ap_alt_step, &a.data->ap_vs_step, &a.data->ap_ias_step};
-        const zoal::DataProfile* ya[] = {&b.data->ap_alt_step, &b.data->ap_vs_step, &b.data->ap_ias_step};
-        for (std::size_t i = 0; i < 3; ++i) {
+        const zoal::DataProfile* xa[] = {&a.data->ap_alt_step, &a.data->ap_vs_step, &a.data->ap_ias_step,
+                                         &a.data->double_click_threshold_ms};
+        const zoal::DataProfile* ya[] = {&b.data->ap_alt_step, &b.data->ap_vs_step, &b.data->ap_ias_step,
+                                         &b.data->double_click_threshold_ms};
+        for (std::size_t i = 0; i < 4; ++i) {
             if (!same_vector(xa[i]->datarefs, ya[i]->datarefs, same_dataref)) return false;
             if (xa[i]->value.has_value() != ya[i]->value.has_value()) return false;
             if (xa[i]->value && *xa[i]->value != *ya[i]->value) return false;
@@ -676,6 +678,8 @@ void test_round_trip_load_save_reload() {
         "    datarefs:\n"
         "      - dataref_str: sim/cockpit/autopilot/altitude_set\n"
         "    value: 100\n"
+        "  double_click_threshold_ms:\n"
+        "    value: 250\n"
         "trim_wheels:\n"
         "  up_cmd: sim/flightmodel/winches/hoist/trigger\n"
         "  down_cmd: sim/flightmodel/winches/hoist/reset\n"

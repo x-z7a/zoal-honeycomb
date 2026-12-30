@@ -274,7 +274,7 @@ std::optional<Knobs> parse_knobs_section(const YAML::Node& root) {
     return knobs;
 }
 
-// data.{ap_alt_step,ap_vs_step,ap_ias_step}: DataProfile
+// data.{ap_alt_step,ap_vs_step,ap_ias_step,double_click_threshold_ms}: DataProfile
 DataProfile parse_data_profile(const YAML::Node& section, const std::string& key) {
     DataProfile profile;
     const YAML::Node node = yaml_map(section, key);
@@ -291,6 +291,7 @@ std::optional<Data> parse_data_section(const YAML::Node& root) {
     data.ap_alt_step = parse_data_profile(node, "ap_alt_step");
     data.ap_vs_step = parse_data_profile(node, "ap_vs_step");
     data.ap_ias_step = parse_data_profile(node, "ap_ias_step");
+    data.double_click_threshold_ms = parse_data_profile(node, "double_click_threshold_ms");
     return data;
 }
 
@@ -420,6 +421,7 @@ constexpr std::pair<const char*, DataProfile Data::*> k_data_fields[] = {
     {"AP_ALT_STEP", &Data::ap_alt_step},
     {"AP_VS_STEP", &Data::ap_vs_step},
     {"AP_IAS_STEP", &Data::ap_ias_step},
+    {"DOUBLE_CLICK_THRESHOLD_MS", &Data::double_click_threshold_ms},
 };
 
 constexpr std::pair<const char*, KnobProfile Knobs::*> k_knob_fields[] = {

@@ -288,3 +288,6 @@ conditions:
       - dataref_str: "1-sim/ckpt/batteryButton/anim"
         operator: ">"
         threshold: 0.01
+data:
+  double_click_threshold_ms:
+    value: 300

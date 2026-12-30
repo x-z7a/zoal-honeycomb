@@ -253,3 +253,6 @@ conditions:
             - dataref_str: sim/aircraft/gear/acf_gear_retract
               operator: '!='
               threshold: 0
+data:
+    double_click_threshold_ms:
+        value: 300

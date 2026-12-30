@@ -958,7 +958,7 @@ function App() {
                     title={"AP Rotary Step Controls"}
                     data={editableProfile?.data}
                     onDataChange={(next) => updateProfileField("data", next)}
-                    keys={["ap_alt_step", "ap_vs_step", "ap_ias_step"]}
+                    keys={["ap_alt_step", "ap_vs_step", "ap_ias_step", "double_click_threshold_ms"]}
                   />
                 )}
                 {editorTab === 6 && (

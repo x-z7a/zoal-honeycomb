@@ -236,6 +236,8 @@ data:
     ap_ias_step:
         datarefs:
             - {}
+    double_click_threshold_ms:
+        value: 300
 trim_wheels:
     sensitivity: 10
     window_ms: 500

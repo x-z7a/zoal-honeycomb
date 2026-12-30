@@ -167,6 +167,8 @@ data:
             - dataref_str: sim/aircraft/autopilot/vvi_step_ft
     ap_ias_step:
         value: 0.01
+    double_click_threshold_ms:
+        value: 300
 trim_wheels:
     sensitivity: 35
     window_ms: 250

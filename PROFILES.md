@@ -93,7 +93,7 @@ Key reference:
 Each AP button supports:
 
 - `single_click`: commands fired on single press.
-- `double_click`: commands fired when second click occurs within 500ms.
+- `double_click`: commands fired when a second click occurs within `data.double_click_threshold_ms` (default 300 ms).
 - Each click list can run one or multiple commands in order.
 
 Schema:
@@ -269,6 +269,7 @@ data:
 Supported keys:
 
 - `ap_state`, `ap_alt_step`, `ap_vs_step`, `ap_ias_step`
+- `double_click_threshold_ms`: how long (in milliseconds) an AP button press waits for a second press before it counts as a single click. Default `300` when missing or below `1`. A lower value makes single clicks respond faster; a higher value makes double clicks easier to hit.
 
 C172 G1000 values:
 
@@ -276,6 +277,7 @@ C172 G1000 values:
 | --- | --- | --- |
 | `data.ap_vs_step.datarefs[0].dataref_str` | `sim/aircraft/autopilot/vvi_step_ft` | Reads VS increment from aircraft config. |
 | `data.ap_alt_step.value` | `20` | Hard-sets ALT increment to 20 units for encoder adjustments. |
+| `data.double_click_threshold_ms.value` | `300` | AP button double-click window of 300 ms. |
 
 ## 7) `trim_wheels`
 

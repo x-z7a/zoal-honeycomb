@@ -188,6 +188,8 @@ data:
         value: 10
     ap_ias_step:
         value: 10
+    double_click_threshold_ms:
+        value: 300
 conditions:
     bus_voltage:
         datarefs:

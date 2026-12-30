@@ -176,6 +176,9 @@ struct Data {
     DataProfile ap_alt_step;  // yaml: ap_alt_step
     DataProfile ap_vs_step;   // yaml: ap_vs_step
     DataProfile ap_ias_step;  // yaml: ap_ias_step
+    // How long a first AP button press waits for a second one before it counts
+    // as a single click. Not in the Go plugin, which hardcoded the wait.
+    DataProfile double_click_threshold_ms;  // yaml: double_click_threshold_ms
 };
 
 // Go: pkg.TrimWheels

@@ -50,12 +50,18 @@ const STEP_LABELS: Record<string, string> = {
   ap_alt_step: "ALT Step",
   ap_vs_step: "VS Step",
   ap_ias_step: "IAS Step",
+  double_click_threshold_ms: "AP Button Double-Click Threshold (ms)",
 };
 
 const STEP_DEFAULTS: Record<string, number> = {
   ap_alt_step: 100,
   ap_vs_step: 1,
   ap_ias_step: 1,
+  double_click_threshold_ms: 300,
+};
+
+const VALUE_LABELS: Record<string, string> = {
+  double_click_threshold_ms: "Threshold (ms)",
 };
 
 const DARK_NUMBER_FIELD_SX = {
@@ -371,7 +377,7 @@ export default function DataConfiguration(props: DataConfigurationProps) {
                     <Stack spacing={0.8} alignItems="flex-start">
                       <TextField
                         size="small"
-                        label="Step Value"
+                        label={VALUE_LABELS[section.key] ?? "Step Value"}
                         type="number"
                         value={typeof section.entry?.value === "number" ? section.entry.value : ""}
                         onChange={(event) => updateValue(section.key, event.target.value)}

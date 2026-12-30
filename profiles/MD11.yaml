@@ -283,3 +283,6 @@ conditions:
       - dataref_str: "sim/cockpit/electrical/battery_array_on"
         operator: "=="
         threshold: 1
+data:
+  double_click_threshold_ms:
+    value: 300

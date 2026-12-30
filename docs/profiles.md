@@ -93,6 +93,17 @@ Each step can use:
 - Fixed value (`value`)
 - Dataref source (`datarefs[0]`)
 
+The same tab also sets `double_click_threshold_ms`: how long, in milliseconds,
+an AP button press waits for a second press before it counts as a single click.
+The default is `300`. Lower it for snappier single clicks, raise it if double
+clicks are hard to hit.
+
+```yaml
+data:
+  double_click_threshold_ms:
+    value: 300
+```
+
 ### Knob Acceleration
 
 How much faster the AP knob changes a value when you turn it quickly. This is

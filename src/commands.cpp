@@ -10,7 +10,10 @@ namespace {
 
 // The cmd.go constants. Go's `200 * time.Millisecond` etc. are Durations; here
 // they are the integer-ms values the injectable clock compares against.
-constexpr int64_t k_double_click_threshold_ms = 200;
+// Used when the profile has no data.double_click_threshold_ms, or a value
+// below k_minimum_double_click_threshold_ms.
+constexpr int64_t k_default_double_click_threshold_ms = 300;
+constexpr int64_t k_minimum_double_click_threshold_ms = 1;
 constexpr const char* k_default_trim_up_command = "sim/flight_controls/pitch_trim_up_mech";
 constexpr const char* k_default_trim_down_command = "sim/flight_controls/pitch_trim_down_mech";
 constexpr double k_default_trim_sensitivity = 23.0;
@@ -524,7 +527,7 @@ int Commands::ap_pressed(void* command, CommandPhase phase, const std::string& r
         // The commands are copied now, on X-Plane's main thread: the timer thread
         // must not read the profile, which the main thread may be destroying
         // (aircraft load). Go's garbage collector makes that read safe.
-        click_deadlines_[ref] = ClickEntry{default_clock_ms() + k_double_click_threshold_ms, now,
+        click_deadlines_[ref] = ClickEntry{default_clock_ms() + double_click_threshold_ms(), now,
                                            get_button_commands(ref, false)};
         click_cv_.notify_all();
         // Go: s.lastClickTime[buttonRef] = now — write-only dead state, mirrored.
@@ -532,6 +535,18 @@ int Commands::ap_pressed(void* command, CommandPhase phase, const std::string& r
     }
 
     return 0;
+}
+
+int64_t Commands::double_click_threshold_ms() {
+    const std::optional<Profile>& profile = flight_loop_.profile();
+    if (!profile || !profile->data) return k_default_double_click_threshold_ms;
+
+    const auto [value, found] = dataValue(profile->data->double_click_threshold_ms, accessors_, logger_);
+    // !(value >= minimum) also rejects NaN, which a dataref could return.
+    if (!found || !(value >= static_cast<double>(k_minimum_double_click_threshold_ms))) {
+        return k_default_double_click_threshold_ms;
+    }
+    return static_cast<int64_t>(value);
 }
 
 std::vector<Command> Commands::get_button_commands(const std::string& ref, bool double_click) {

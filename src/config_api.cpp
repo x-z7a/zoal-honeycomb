@@ -407,6 +407,7 @@ std::string profile_json(const Profile& profile) {
                             .raw("ap_alt_step", data_json(profile.data->ap_alt_step))
                             .raw("ap_vs_step", data_json(profile.data->ap_vs_step))
                             .raw("ap_ias_step", data_json(profile.data->ap_ias_step))
+                            .raw("double_click_threshold_ms", data_json(profile.data->double_click_threshold_ms))
                             .done());
     }
     if (profile.trim_wheels) {

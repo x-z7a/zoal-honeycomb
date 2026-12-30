@@ -572,7 +572,7 @@ void test_ap_pressed_single_click_fires_from_timer_thread() {
     Fixture fx;
     fx.cmds.ap_pressed(nullptr, zoal::CommandPhase::End, "nav");
 
-    // No pending action yet; the timer thread fires after 500ms (real clock).
+    // No pending action yet; the timer thread fires after the 300ms default (real clock).
     assert(!contains(fx.logger.snapshot(), "Single-click detected"));
     bool fired = false;
     for (int i = 0; i < 100 && !fired; i++) {
@@ -580,6 +580,61 @@ void test_ap_pressed_single_click_fires_from_timer_thread() {
         fired = contains(fx.logger.snapshot(), "Single-click detected for button: nav");
     }
     assert(fired);
+}
+
+// Polls for up to 2 s; returns how long `needle` took to appear, or -1.
+long long ms_until_logged(Fixture& fx, const std::string& needle) {
+    const auto start = std::chrono::steady_clock::now();
+    for (int i = 0; i < 400; i++) {
+        if (contains(fx.logger.snapshot(), needle)) {
+            return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start)
+                .count();
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return -1;
+}
+
+void test_ap_pressed_default_double_click_threshold() {
+    // The fixture profile has no data.double_click_threshold_ms → 300 ms.
+    Fixture fx;
+    fx.cmds.ap_pressed(nullptr, zoal::CommandPhase::End, "nav");
+    std::this_thread::sleep_for(std::chrono::milliseconds(200));
+    assert(!contains(fx.logger.snapshot(), "Single-click detected"));
+    assert(ms_until_logged(fx, "Single-click detected for button: nav") >= 0);
+}
+
+void test_ap_pressed_profile_double_click_threshold() {
+    Fixture fx;
+    if (!fx.loop.profile()) fx.loop.profile() = zoal::Profile{};
+    fx.loop.profile()->data = zoal::Data{};
+    fx.loop.profile()->data->double_click_threshold_ms.value = 900.0f;
+
+    fx.cmds.ap_pressed(nullptr, zoal::CommandPhase::End, "nav");
+    // Past the 300 ms default, still inside the profile's 900 ms window.
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    assert(!contains(fx.logger.snapshot(), "Single-click detected"));
+    // A second press this late is still a double-click.
+    fx.cmds.ap_pressed(nullptr, zoal::CommandPhase::End, "nav");
+    assert(contains(fx.logger.snapshot(), "Double-click detected for button: nav"));
+
+    // A short threshold fires the single-click early.
+    fx.loop.profile()->data->double_click_threshold_ms.value = 50.0f;
+    fx.cmds.ap_pressed(nullptr, zoal::CommandPhase::End, "hdg");
+    const long long took = ms_until_logged(fx, "Single-click detected for button: hdg");
+    assert(took >= 0 && took < 250);
+}
+
+void test_ap_pressed_invalid_double_click_threshold_uses_default() {
+    Fixture fx;
+    if (!fx.loop.profile()) fx.loop.profile() = zoal::Profile{};
+    fx.loop.profile()->data = zoal::Data{};
+    fx.loop.profile()->data->double_click_threshold_ms.value = 0.0f;
+
+    fx.cmds.ap_pressed(nullptr, zoal::CommandPhase::End, "nav");
+    std::this_thread::sleep_for(std::chrono::milliseconds(150));
+    assert(!contains(fx.logger.snapshot(), "Single-click detected"));
+    assert(ms_until_logged(fx, "Single-click detected for button: nav") >= 0);
 }
 
 void test_ap_pressed_per_button_independence() {
@@ -674,6 +729,9 @@ int main() {
     test_toliss_idle_timeout_uses_injectable_clock();
     test_ap_pressed_double_click_is_immediate();
     test_ap_pressed_single_click_fires_from_timer_thread();
+    test_ap_pressed_default_double_click_threshold();
+    test_ap_pressed_profile_double_click_threshold();
+    test_ap_pressed_invalid_double_click_threshold_uses_default();
     test_ap_pressed_per_button_independence();
     test_ap_pressed_single_click_survives_profile_reset();
     test_setup_knobs_cmds();

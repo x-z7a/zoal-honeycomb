@@ -232,3 +232,5 @@ data:
       - dataref_str: "sim/aircraft/autopilot/vvi_step_ft"
   ap_alt_step:
     value: 20
+  double_click_threshold_ms:
+    value: 300

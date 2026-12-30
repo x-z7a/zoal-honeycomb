@@ -83,6 +83,7 @@ export namespace pkg {
 		ap_alt_step?: DataProfile;
 		ap_vs_step?: DataProfile;
 		ap_ias_step?: DataProfile;
+		double_click_threshold_ms?: DataProfile;
 	}
 	export interface TrimWheels {
 		up_cmd?: string;

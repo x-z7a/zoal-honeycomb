@@ -299,3 +299,6 @@ trim_wheels:
   down_cmd: sim/flight_controls/pitch_trim_down
   sensitivity: 23
   window_ms: 500
+data:
+  double_click_threshold_ms:
+    value: 300

@@ -62,7 +62,9 @@
 //     (Go panics at Commands[0]/[1] and goplane recovers); an empty list is
 //     treated as no commands.
 //   - A single click uses the profile that was active when the button was
-//     pressed; Go looks it up when the 500 ms timer fires.
+//     pressed; Go looks it up when the double-click timer fires.
+//   - The double-click wait comes from the profile's
+//     data.double_click_threshold_ms (default 300 ms); Go hardcoded it.
 //   - getButtonCommands skips Go's unreachable `if btn == nil` dead code.
 //   - go_trim/go_lower are ASCII-only copies of Go's Unicode-aware strings
 //     helpers; non-ASCII trim/lower inputs differ (author-controlled input).
@@ -182,6 +184,8 @@ private:
     TrimWheelConfig trim_wheel_config();
     void begin_or_refresh_toliss_trim_command(const std::string& cmd_str);
     void end_toliss_trim_command_locked(const std::string& reason);
+    // The profile's data.double_click_threshold_ms, else the 300 ms default.
+    int64_t double_click_threshold_ms();
     std::vector<Command> get_button_commands(const std::string& ref, bool double_click);
     void handle_click(const std::string& ref, bool double_click, const std::vector<Command>& cmds);
     void timer_loop();
